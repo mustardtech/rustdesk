@@ -67,9 +67,15 @@ these changes; the normal build still needs the project's existing generated bri
 Windows release packaging must use the edition's name for installer/product metadata
 and the installed executable. The existing MSI tool accepts
 `--app-name MustardSupport --conn-type incoming --manufacturer Mustard` or
-`--app-name MustardRemote --manufacturer Mustard`. Internal build
-outputs may still be named `rustdesk`; the connection settings do not depend on
-the download filename. Signing, installer generation and publication remain the
+`--app-name MustardRemote --manufacturer Mustard`. The compiled bundle
+names its executable `rustdesk.exe`; rename it to `MustardSupport.exe` or
+`MustardRemote.exe` before creating either the portable installer or the MSI,
+and pass that name to `libs/portable/generate.py -e`. The portable installer's
+built-in install copies the bundle unchanged and registers the service, shortcuts
+and uninstaller against the edition's executable name, so a bundle that still
+contains `rustdesk.exe` installs an app that cannot start. `build.py` packs
+`rustdesk.exe` and is not suitable for the portable installer of an edition.
+The connection settings do not depend on the download filename. Signing, installer generation and publication remain the
 responsibility of the release pipeline.
 
 The wrapper selects the host desktop platform automatically; `--platform windows`,
@@ -134,6 +140,28 @@ Virtual-display modes and macOS display blanking do not show this image. No priv
 or capture logic has changed. Incoming-only mode retains upstream's verified
 switch-sides exception; it is not a strict ban on all outgoing network traffic
 or an authorization policy for incoming technicians.
+
+## Customer download
+
+The website's **Remote support** button downloads one release from
+`https://downloads.mustard.co.nz/releases/`, a public R2 bucket (`mustard-downloads`).
+To publish a release, run `mustard-windows-package.yml` manually with edition `support`
+and **publish** ticked. After signing, the `publish` job waits for approval in the
+`downloads-publish` environment, uploads the signed x64 portable runner as
+`releases/MustardSupport-<date>.<run number>-x86_64.exe`, and checks the public URL.
+Only that file is published; the MSI and ARM64 packages remain run artifacts.
+
+Release names are never reused. A bucket lock (`releases-immutable`, indefinite, on
+`releases/`) refuses overwrites and deletes, so a leaked token can add a file but
+cannot change one that customers download. Publishing does not change what customers
+get: the run summary prints the release URL and SHA-256, and the website switches to
+it through a reviewed change to `ui/web/src/lib/support-download.json` in
+`mustardtech/mustard.co.nz`. The site build checks the file against that SHA-256.
+
+The environment holds `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (an R2 token
+limited to object read and write on that bucket) and the `R2_ACCOUNT_ID` variable.
+The website links the source for the published build, so keep that link's branch
+in step with what is published.
 
 ## Atera deployment
 
